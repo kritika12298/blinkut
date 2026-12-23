@@ -2,15 +2,15 @@
 
 ## A virtual machine with Docker (recommended for the load test)
 
-4 vCPUs and 8 GB is a sensible start. One container per service, plus Postgres and Redis.
+Ubuntu 24.04 with 4 vCPUs and 8 GB is a sensible start. Open ports 22, 80 and 443 in the provider's firewall. Then, on the server:
 
 ```bash
-cp .env.production.example .env   # then fill in the secrets
-docker compose up -d --build
-curl localhost:8080/health
+git clone https://github.com/kritika12298/blinkut.git && cd blinkut && bash scripts/deploy.sh
 ```
 
-Put a TLS proxy such as Caddy in front of port 8080, and keep every other port closed.
+[deploy.sh](../scripts/deploy.sh) installs Docker if it is missing, writes `.env` with fresh random secrets, starts one container per service plus Postgres, Redis and Caddy, and prints the live URL. With no domain of your own it uses `<ip>.sslip.io`, a public DNS name that points at the server's address, so HTTPS still works. To use a domain, point it at the server and run `SITE_ADDRESS=shop.example.com bash scripts/deploy.sh`.
+
+Running it again after `git pull` updates the deployment and keeps `.env` and the data.
 
 ## Render
 
@@ -26,7 +26,10 @@ Build the Dockerfile, and set `DATABASE_URL`, `REDIS_URL`, `JWT_SECRET`, `INTERN
 
 ## After deploying
 
+Check every test hook, then the load:
+
 ```bash
+node scripts/smoke.ts https://your-app
 k6 run -e BASE_URL=https://your-app -e PEAK_RPS=300 -e OUT=load/results/deployed-300rps.md load/flash-sale.js
 ```
 

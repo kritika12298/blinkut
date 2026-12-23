@@ -13,6 +13,8 @@ x-service: &service
     EVAL_MODE: ${EVAL_MODE:-false}
     ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     GATEWAY_WORKERS: ${GATEWAY_WORKERS:-2}
+    PAYMENT_DECLINE_RATE: ${PAYMENT_DECLINE_RATE:-0.05}
+    TRUST_PROXY: 'true' # only Caddy and this machine can reach the gateway
     GATEWAY_URL: http://gateway:8080
     CATALOG_URL: http://catalog:8101
     INVENTORY_URL: http://inventory:8102
@@ -26,24 +28,31 @@ x-service: &service
     redis: { condition: service_healthy }
 
 services:
-  gateway: { <<: *service, command: node src/services/gateway/main.ts, ports: ['${PUBLIC_PORT:-8080}:8080'] }
+  gateway: { <<: *service, command: node src/services/gateway/main.ts, ports: ['127.0.0.1:8080:8080'] }
   catalog: { <<: *service, command: node src/services/catalog/main.ts }
   inventory: { <<: *service, command: node src/services/inventory/main.ts }
   checkout: { <<: *service, command: node src/services/checkout/main.ts }
   payment: { <<: *service, command: node src/services/payment/main.ts }
   notification: { <<: *service, command: node src/services/notification/main.ts }
   ops: { <<: *service, command: node src/services/ops/main.ts }
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment: { SITE_ADDRESS: '${SITE_ADDRESS:-:80}' }
+    ports: ['80:80', '443:443']
+    volumes: ['./Caddyfile:/etc/caddy/Caddyfile:ro', 'caddy:/data']
+    depends_on: [gateway]
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
     command: postgres -c max_connections=200 -c shared_buffers=512MB
     environment: { POSTGRES_PASSWORD: '${POSTGRES_PASSWORD:?set it in .env}', POSTGRES_DB: blinkut }
-    volumes: [pg:/var/lib/postgresql/data]
+    volumes: ['pg:/var/lib/postgresql/data']
     healthcheck: { test: ['CMD-SHELL', 'pg_isready -U postgres -d blinkut'], interval: 3s, timeout: 3s, retries: 20 }
   redis:
     image: redis:7-alpine
     restart: unless-stopped
     command: redis-server --appendonly yes --maxmemory-policy noeviction
-    volumes: [redis:/data]
+    volumes: ['redis:/data']
     healthcheck: { test: ['CMD', 'redis-cli', 'ping'], interval: 3s, timeout: 3s, retries: 20 }
-volumes: { pg: {}, redis: {} }
+volumes: { pg: {}, redis: {}, caddy: {} }

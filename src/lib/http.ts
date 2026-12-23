@@ -41,6 +41,7 @@ export function createServer(service: string, ready: () => Promise<unknown>): Fa
     bodyLimit: 64 * 1024,
     keepAliveTimeout: 75_000,
     requestIdHeader: false,
+    trustProxy: config.trustProxy ? ['loopback', 'uniquelocal'] : false,
     genReqId: (req) => {
       const h = req.headers['x-correlation-id'];
       return typeof h === 'string' && /^[\w.:-]{1,100}$/.test(h) ? h : randomUUID();

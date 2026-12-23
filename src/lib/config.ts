@@ -25,6 +25,8 @@ export const config = {
   webhookToleranceS: num('WEBHOOK_TOLERANCE_S', 300),
   evalMode: bool('EVAL_MODE', false),
   seed: bool('SEED', true),
+  /** Take the client address from X-Forwarded-For, but only when a private address (our own proxy) sent it. */
+  trustProxy: bool('TRUST_PROXY', false),
 
   ports: {
     gateway: num('PORT', 8080),

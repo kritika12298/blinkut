@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test --test-force-exit --test-timeout=60000 'test/**/*.test.ts'",
     "load": "k6 run load/flash-sale.js",
+    "smoke": "node scripts/smoke.ts",
     "chaos": "node scripts/chaos.ts",
     "dlq": "node scripts/dlq.ts",
     "replay": "node scripts/replay.ts",

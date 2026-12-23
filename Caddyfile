@@ -1,0 +1,9 @@
+# HTTPS in front of the gateway. Caddy gets and renews the certificate itself.
+{$SITE_ADDRESS} {
+	reverse_proxy gateway:8080 {
+		transport http {
+			# The default of 32 idle connections would open thousands of new ones per second in a spike.
+			keepalive_idle_conns_per_host 512
+		}
+	}
+}

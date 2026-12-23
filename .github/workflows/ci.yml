@@ -26,8 +26,14 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run chaos
-  image:
+  docker-stack:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t blinkut-flash-sale .
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: SITE_ADDRESS=:80 bash scripts/deploy.sh
+      - run: node scripts/smoke.ts http://localhost
+      - if: failure()
+        run: docker compose ps -a && docker compose logs --tail 60
