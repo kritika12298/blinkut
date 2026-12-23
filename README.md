@@ -28,7 +28,7 @@ The API is on http://localhost:8080, the dashboard on http://localhost:8080/ops,
 
 | Command | What it does |
 |---|---|
-| `npm test` | 28 unit and integration tests. Each integration file boots its own copy of all services |
+| `npm test` | 29 unit and integration tests. Each integration file boots its own copy of all services |
 | `npm run load` | k6 load test. `-e PEAK_RPS=300 -e BASE_URL=https://...` for a smaller run elsewhere |
 | `npm run smoke -- <url>` | Checks the test hooks, zero oversell and the saga on any deployment |
 | `npm run chaos` | Kills four services with `kill -9` during 400 orders and checks the outcome |

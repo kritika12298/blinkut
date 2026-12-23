@@ -50,6 +50,17 @@ test('a poison event goes to the dead-letter queue and does not block the ones b
   assert.equal(await s.redis.xlen('dlq.inventory'), 4);
 });
 
+test('broken events in the stream do not stop a rebuild', async () => {
+  await s.setup('S1', 'rebuild', 3);
+  await s.redis.xadd('inventory.events:0', '*', 'e', '{"id":"broken","type":"inventory.stock.changed"}');
+  await s.redis.xadd('inventory.events:0', '*', 'e', 'not json');
+  const r = await s.call('POST', '/api/eval/rebuild-read-model', { headers: { 'x-admin-token': 'dev-admin-token-change-me' } });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.events_skipped, 2);
+  const diff = await s.db.query(`SELECT count(*)::int n FROM inventory.stock i FULL JOIN catalog.stock_view c USING (store_id, product_id) WHERE c.available IS DISTINCT FROM i.total - i.reserved - i.sold`);
+  assert.equal(diff.rows[0].n, 0);
+});
+
 test('slow inventory: the catalogue stays fast, checkout degrades, the copilot finds the cause', async () => {
   const [u] = await s.setup('S1', 'slow', 50);
   const r = await s.reserve(u.token, 'S1', 'slow');

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { config } from '../../lib/config.ts';
 import { startConsumer } from '../../lib/consumer.ts';
 import { type Tx, tx } from '../../lib/db.ts';
-import type { Event } from '../../lib/events.ts';
+import { type Event, validateEvent } from '../../lib/events.ts';
 import { HttpError, run } from '../../lib/http.ts';
 import { errInfo, log } from '../../lib/log.ts';
 import { cacheHits, readModelDelay } from '../../lib/metrics.ts';
@@ -50,6 +50,16 @@ const upsert = (c: Tx | typeof db, rows: Row[]) =>
      WHERE excluded.version > v.version`, // duplicates and stale deliveries change nothing
     [JSON.stringify(rows)],
   );
+
+/** The live consumer sent broken events to the dead-letter queue, but they are still in the stream, so a replay skips them too. */
+function parseValid(raw: string): Event[] {
+  try {
+    const e = JSON.parse(raw);
+    return validateEvent(e) ? [] : [e];
+  } catch {
+    return [];
+  }
+}
 
 async function onEvents(events: Event[]) {
   const rows = [...fold(new Map(), events).values()];
@@ -144,7 +154,7 @@ app.post('/internal/admin/rebuild', async (_req, reply) => {
     const get = (k: string) => Number(info[info.indexOf(k) + 1]);
     if (info.length && get('entries-added') !== get('length')) return reply.code(409).send({ error: 'stream_trimmed', message: `${s} no longer holds the full history. Republish from the inventory outbox first (npm run replay -- --from-outbox).` });
   }
-  let read = 0;
+  let read = 0, skipped = 0;
   const stats = await tx(db, async (c) => {
     await c.query('SET LOCAL idle_in_transaction_session_timeout = 0');
     await c.query('LOCK TABLE catalog.stock_view IN EXCLUSIVE MODE');
@@ -152,8 +162,10 @@ app.post('/internal/admin/rebuild', async (_req, reply) => {
     for (const s of streams) {
       for (let from = '-'; ; ) {
         const page = await redis.xrange(s, from, '+', 'COUNT', 2000);
-        fold(state, page.map(([, f]) => JSON.parse(f[1])));
-        read += page.length;
+        const events = page.flatMap(([, f]) => parseValid(f[1]));
+        fold(state, events);
+        read += events.length;
+        skipped += page.length - events.length;
         if (page.length < 2000) break;
         from = `(${page.at(-1)![0]}`;
       }
@@ -164,7 +176,7 @@ app.post('/internal/admin/rebuild', async (_req, reply) => {
     return { rows_before: before, rows_after: state.size, stores: new Set([...state.values()].map((r) => r.store_id)) };
   });
   await invalidate(stats.stores);
-  const out = { events_replayed: read, rows_before: stats.rows_before, rows_after: stats.rows_after, ms: Date.now() - started };
+  const out = { events_replayed: read, events_skipped: skipped, rows_before: stats.rows_before, rows_after: stats.rows_after, ms: Date.now() - started };
   log.info('read model rebuilt from events', out);
   return out;
 });
