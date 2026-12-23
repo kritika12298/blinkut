@@ -116,9 +116,9 @@ I built this project with Claude Code (Claude Opus 5.6), which wrote the design,
 
 **What I did:** set the goal and requirements from the problem statement, chose the hosting approach and its limits, asked for the work to be checked against the brief and the submission list, and approved each push to GitHub.
 
-| Date | What Claude did at my request |
-|---|---|
-| 23 Dec 2026 | Wrote the design, services, event contracts, tests, load script and documentation |
-| 23 Dec 2026 | Ran the tests, chaos runs and local load tests, and fixed what they found |
-| 23 Dec 2026 | Wrote the Docker, HTTPS and deployment scripts, the CI workflow and the deployment check |
-| 23 Dec 2026 | Checked the submission list and filled the gaps in the documentation |
+**What Claude did at my request (23 Dec 2026):**
+
+- Wrote the design, services, event contracts, tests, load script and documentation.
+- Ran the tests, chaos runs and local load tests, and fixed what they found.
+- Wrote the Docker, HTTPS and deployment scripts, the CI workflow and the deployment check.
+- Checked the submission list and filled the gaps in the documentation.
