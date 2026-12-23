@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blinkut.example/events/inventory.reservation.released",
+  "title": "inventory.reservation.released",
+  "description": "A claimed reservation was given back after a failed or timed-out payment.",
+  "type": "object",
+  "required": [
+    "order_id",
+    "reservation_id",
+    "store_id",
+    "product_id"
+  ],
+  "properties": {
+    "order_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reservation_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "store_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "product_id": {
+      "type": "string",
+      "minLength": 1
+    }
+  }
+}

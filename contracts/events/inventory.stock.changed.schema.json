@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blinkut.example/events/inventory.stock.changed",
+  "title": "inventory.stock.changed",
+  "description": "Full stock snapshot after a change. State-carried: the newest version alone rebuilds the read model.",
+  "type": "object",
+  "required": [
+    "store_id",
+    "product_id",
+    "name",
+    "total",
+    "reserved",
+    "sold",
+    "available",
+    "price_paise",
+    "version",
+    "reason"
+  ],
+  "properties": {
+    "store_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "product_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "name": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "reserved": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sold": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "available": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "price_paise": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Increases by one per change of this store and product. Consumers ignore anything not newer than what they hold."
+    },
+    "reason": {
+      "enum": [
+        "seeded",
+        "reserved",
+        "confirmed",
+        "released",
+        "settled",
+        "expired"
+      ]
+    }
+  }
+}

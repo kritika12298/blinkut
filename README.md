@@ -1,0 +1,78 @@
+# Blinkut flash sale
+
+A backend for one bad night: 500 dark stores, 20 hot products, 50,000 units, and everyone tapping "buy" at 8 PM. It never sells a unit it does not have, it sheds load instead of falling over, and the app's stock follows the shelf in well under a second.
+
+| | Result on a laptop (Apple M4 Pro, k6 on the same machine) |
+|---|---|
+| Load | 3,000 requests/s held for 25 s on one hot product: 89,089 requests, 0 errors, nothing dropped |
+| **Oversold** | **0** (500 units in stock, 500 sold, with 29 units resold after declined payments) |
+| p95 latency | reserve 0.8 ms, browse 0.2 ms, checkout 2.4 ms. A cold first run measured 72, 26 and 1.6 ms |
+| Overload | 8,000 requests/s offered: 26,400 told to retry, 0 errors, 0 oversold |
+
+Full reports are in [load/results](load/results). **These are local numbers.** Run the same script against your deployment before quoting them for it.
+
+## Run it
+
+Needs Node 24+, PostgreSQL 16 and Redis 7. The script starts private copies on ports 55432 and 56379, so it does not touch any you already run.
+
+```bash
+npm install
+npm run dev
+```
+
+The API is on http://localhost:8080, the dashboard on http://localhost:8080/ops, and the contract at [/openapi.yaml](contracts/openapi.yaml). Stores are `store-001` to `store-500` and products `prod-01` to `prod-20`. To run one container per service instead, see [docs/DEPLOY.md](docs/DEPLOY.md).
+
+| Command | What it does |
+|---|---|
+| `npm test` | 28 unit and integration tests. Each integration file boots its own copy of all services |
+| `npm run load` | k6 load test. `-e PEAK_RPS=300 -e BASE_URL=https://...` for a smaller run elsewhere |
+| `npm run chaos` | Kills four services with `kill -9` during 400 orders and checks the outcome |
+| `npm run dlq -- list` | Inspect dead-lettered events; `replay <group>` puts them back |
+| `npm run replay` | Rebuild the catalogue from events; `-- --from-outbox` if the broker lost its history |
+| `npm run -s mcp` | MCP server for the ops tools (stdio). Set `OPS_BASE_URL` for a remote deployment |
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  app[Customer app] --> gw[Gateway<br/>auth, rate limits, waiting room]
+  gw --> cat[Catalog<br/>read model, cache]
+  gw --> inv[Inventory<br/>source of truth, holds]
+  gw --> chk[Checkout<br/>order saga]
+  chk -- claim hold --> inv
+  inv -- outbox --> bus[(Redis Streams)]
+  chk -- outbox --> bus
+  pay[Payment<br/>mock provider] -- outbox --> bus
+  bus --> cat & inv & chk & pay
+  bus --> note[Notification worker]
+  pay -- signed webhook --> gw
+  ops[Ops<br/>dashboard, copilot, MCP] -. logs and metrics .- gw
+```
+
+Seven processes, each with its own Postgres schema that no other service reads. [docs/DESIGN.md](docs/DESIGN.md) explains the decisions, the races and the limits; [docs/EVENTS.md](docs/EVENTS.md) documents every event.
+
+## Where each requirement lives
+
+| | Where | Proof |
+|---|---|---|
+| M1 contracts, auth | [contracts/](contracts), [auth.ts](src/lib/auth.ts) | Events are validated against their JSON Schema when consumed |
+| M2 inventory | [schema.ts](src/services/inventory/schema.ts), [batcher.ts](src/services/inventory/batcher.ts) | [stock.test.ts](test/stock.test.ts): 1,500 concurrent buyers, 100 units, exactly 100 win |
+| M3 saga | [checkout](src/services/checkout) | [saga.test.ts](test/saga.test.ts): declines, timeouts, late payments, duplicate webhooks |
+| M4 events | [outbox.ts](src/lib/outbox.ts), [consumer.ts](src/lib/consumer.ts) | [events.test.ts](test/events.test.ts): replaying every event changes nothing |
+| M5 spike protection | [admission.ts](src/services/gateway/admission.ts), [client.ts](src/lib/client.ts), [catalog](src/services/catalog/main.ts) | The catalogue stays fast with inventory delayed by 4 s |
+| M6 load test | [flash-sale.js](load/flash-sale.js) | [load/results](load/results) |
+| M7 observability, AI ops | [ops](src/services/ops) | Ask "why did checkout errors spike at 20:03?" on the dashboard |
+| G1 chaos, G2 dead letters | [chaos.ts](scripts/chaos.ts), [dlq.ts](scripts/dlq.ts) | `npm run chaos` |
+| Bonus | Nearest store with stock (`allow_nearby: true` on reserve), restock suggestions (`GET /api/restock-suggestions`) | stock.test.ts, saga.test.ts |
+
+## Test hooks
+
+`EVAL_MODE=true` turns on `/api/eval/*`. `setup` resets a product and voids its old reservations. `audit` recounts sold and held units from the reservation rows. Fault injection, rebuild and republish also need `X-Admin-Token`.
+
+The mock provider declines 5% of payments (`PAYMENT_DECLINE_RATE`), loses 10% of webhook deliveries and retries them, and sends 10% twice. For a predictable result, send `payment_method` as `pm_ok`, `pm_fail` or `pm_timeout` at checkout.
+
+## The ops copilot
+
+Every answer comes from stored logs and metrics. With no API key, a rule-based analyser compares the window with the ten minutes before it and ranks causes with evidence. If `ANTHROPIC_API_KEY` is set, Claude (`claude-opus-5-6`) investigates with the same read-only tools, and the rules take over if the call fails. That model requires 30-day data retention on your Anthropic organisation, and a declined request is retried on a fallback model automatically.
+
+The model path has been type-checked and its failure path exercised, but it has not been run against the live API.

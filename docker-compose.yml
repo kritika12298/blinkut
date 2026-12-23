@@ -1,0 +1,49 @@
+# One container per service. Copy .env.production.example to .env first.
+x-service: &service
+  build: .
+  image: blinkut-flash-sale
+  restart: unless-stopped
+  environment: &env
+    DATABASE_URL: postgres://postgres:${POSTGRES_PASSWORD:?set it in .env}@postgres:5432/blinkut
+    REDIS_URL: redis://redis:6379
+    JWT_SECRET: ${JWT_SECRET:?set it in .env}
+    INTERNAL_TOKEN: ${INTERNAL_TOKEN:?set it in .env}
+    ADMIN_TOKEN: ${ADMIN_TOKEN:?set it in .env}
+    WEBHOOK_SECRET: ${WEBHOOK_SECRET:-whsec_aiopen_r2_test}
+    EVAL_MODE: ${EVAL_MODE:-false}
+    ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+    GATEWAY_WORKERS: ${GATEWAY_WORKERS:-2}
+    GATEWAY_URL: http://gateway:8080
+    CATALOG_URL: http://catalog:8101
+    INVENTORY_URL: http://inventory:8102
+    CHECKOUT_URL: http://checkout:8103
+    PAYMENT_URL: http://payment:8104
+    NOTIFICATION_URL: http://notification:8105
+    OPS_URL: http://ops:8106
+  healthcheck: { disable: true }
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  gateway: { <<: *service, command: node src/services/gateway/main.ts, ports: ['${PUBLIC_PORT:-8080}:8080'] }
+  catalog: { <<: *service, command: node src/services/catalog/main.ts }
+  inventory: { <<: *service, command: node src/services/inventory/main.ts }
+  checkout: { <<: *service, command: node src/services/checkout/main.ts }
+  payment: { <<: *service, command: node src/services/payment/main.ts }
+  notification: { <<: *service, command: node src/services/notification/main.ts }
+  ops: { <<: *service, command: node src/services/ops/main.ts }
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    command: postgres -c max_connections=200 -c shared_buffers=512MB
+    environment: { POSTGRES_PASSWORD: '${POSTGRES_PASSWORD:?set it in .env}', POSTGRES_DB: blinkut }
+    volumes: [pg:/var/lib/postgresql/data]
+    healthcheck: { test: ['CMD-SHELL', 'pg_isready -U postgres -d blinkut'], interval: 3s, timeout: 3s, retries: 20 }
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes --maxmemory-policy noeviction
+    volumes: [redis:/data]
+    healthcheck: { test: ['CMD', 'redis-cli', 'ping'], interval: 3s, timeout: 3s, retries: 20 }
+volumes: { pg: {}, redis: {} }

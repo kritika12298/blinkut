@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blinkut.example/events/inventory.reservation.rejected",
+  "title": "inventory.reservation.rejected",
+  "description": "Confirmation was impossible (hold expired and the stock went to someone else). Checkout must refund.",
+  "type": "object",
+  "required": [
+    "order_id",
+    "reservation_id",
+    "store_id",
+    "product_id",
+    "reason"
+  ],
+  "properties": {
+    "order_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reservation_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "store_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "product_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "reason": {
+      "type": "string"
+    }
+  }
+}

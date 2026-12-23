@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blinkut.example/events/checkout.refund.requested",
+  "title": "checkout.refund.requested",
+  "description": "Compensation: money was captured for an order that cannot be fulfilled.",
+  "type": "object",
+  "required": [
+    "order_id",
+    "reservation_id",
+    "user_id",
+    "store_id",
+    "product_id",
+    "qty",
+    "amount_paise",
+    "reason"
+  ],
+  "properties": {
+    "order_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "reservation_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "user_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "store_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "product_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "qty": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "amount_paise": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "reason": {
+      "type": "string"
+    }
+  }
+}

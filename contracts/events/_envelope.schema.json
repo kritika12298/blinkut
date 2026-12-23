@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blinkut.example/events/envelope",
+  "title": "Event envelope",
+  "type": "object",
+  "required": [
+    "id",
+    "type",
+    "source",
+    "key",
+    "occurred_at",
+    "correlation_id",
+    "data"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "Unique per event. Redeliveries keep the same id."
+    },
+    "type": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source": {
+      "enum": [
+        "inventory",
+        "checkout",
+        "payment"
+      ]
+    },
+    "key": {
+      "type": "string",
+      "minLength": 1,
+      "description": "<store_id>:<product_id>. Partition and ordering key."
+    },
+    "occurred_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "correlation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "data": {
+      "type": "object"
+    }
+  }
+}

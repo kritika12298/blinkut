@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://blinkut.example/events/payment.refund.completed",
+  "title": "payment.refund.completed",
+  "description": "The provider returned the money.",
+  "type": "object",
+  "required": [
+    "order_id",
+    "charge_id",
+    "amount_paise"
+  ],
+  "properties": {
+    "order_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "charge_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "amount_paise": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

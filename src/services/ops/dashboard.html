@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blinkut flash sale operations</title>
+<style>
+:root{color-scheme:light;--bg:#f6f6f4;--surface:#fff;--ink:#191919;--ink2:#666;--line:#e4e4e0;--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--bad:#c4282a;--good:#00750f}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#111;--surface:#191919;--ink:#efefef;--ink2:#9c9c9c;--line:#303030;--s1:#338ced;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--bad:#eb6263;--good:#0aac23}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+main{max-width:1180px;margin:0 auto;padding:24px 16px 48px}header{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;margin-bottom:16px}
+h1{font-size:22px;margin:0}h2{font-size:15px;margin:0 0 2px}section,.tile{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.unit{color:var(--ink2);font-size:13px}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:12px}.tile b{display:block;font-size:26px;font-weight:600}.tile span{color:var(--ink2);font-size:13px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:12px;margin-bottom:12px}.wide{margin-bottom:12px}
+button,select,input{font:inherit;color:inherit;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 10px}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible,svg:focus-visible{outline:2px solid var(--s1);outline-offset:1px}
+form{display:flex;gap:8px;margin-top:10px}form input{flex:1;min-width:0}.answer{margin:12px 0 0;white-space:pre-wrap;max-width:75ch}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--ink2);margin:6px 0}.legend i{display:inline-block;width:14px;height:0;border-top:2px solid;vertical-align:middle;margin-right:6px}
+svg{display:block;width:100%;height:190px;touch-action:pan-y}svg text{fill:var(--ink2);font-size:11px}.plot{position:relative}
+.tip{position:absolute;top:4px;pointer-events:none;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 9px;font-size:13px;box-shadow:0 2px 8px #0002;white-space:nowrap}.tip i{display:inline-block;width:12px;border-top:2px solid;vertical-align:middle;margin-right:6px}.tip span{color:var(--ink2)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}th{text-align:left;color:var(--ink2);font-weight:500}th,td{padding:6px 10px 6px 0;border-bottom:1px solid var(--line);vertical-align:top}td.n,th.n{text-align:right}
+.svc{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}.up{color:var(--good)}.down{color:var(--bad);font-weight:600}
+</style>
+</head>
+<body><main>
+<header><div><h1>Flash sale operations</h1><div class="svc" id="svc"></div></div>
+<label>Show <select id="range"><option value="5">last 5 minutes</option><option value="15" selected>last 15 minutes</option><option value="60">last hour</option><option value="360">last 6 hours</option></select></label></header>
+<div class="tiles" id="tiles"></div>
+<section class="wide"><h2>Ask why</h2><span class="unit">Answers come from the logs and metrics on this page.</span>
+<form id="ask"><input name="q" aria-label="Question" placeholder="Why did checkout errors spike at 20:03?" required minlength="3" maxlength="500"><button>Ask</button></form><div id="answer" aria-live="polite"></div></section>
+<div class="grid" id="charts"></div>
+<section class="wide"><h2>Routes</h2><div class="scroll"><table id="routes"></table></div></section>
+<section><h2>Follow an order</h2><span class="unit">Paste an order id or a correlation id.</span>
+<form id="trace"><input name="id" aria-label="Order or correlation id" required><button>Trace</button></form><div class="scroll"><table id="steps"></table></div></section>
+</main>
+<script>
+const $=s=>document.querySelector(s),NS='http://www.w3.org/2000/svg';
+const el=(t,a={},...k)=>{const e=document.createElement(t);for(const[n,v]of Object.entries(a))n==='class'?e.className=v:e.setAttribute(n,v);e.append(...k);return e};
+const sv=(t,a={})=>{const e=document.createElementNS(NS,t);for(const[n,v]of Object.entries(a))e.setAttribute(n,v);return e};
+const num=v=>v==null?'none':v>=1e4?Math.round(v/1000)+'k':v>=100?Math.round(v).toLocaleString():(+(+v).toFixed(1)).toString();
+let tz='Asia/Kolkata';const clock=(t,s)=>new Intl.DateTimeFormat('en-GB',{timeZone:tz,hour:'2-digit',minute:'2-digit',...(s&&{second:'2-digit'}),hourCycle:'h23'}).format(new Date(t));
+const CH=[['traffic','Traffic by outcome','requests per second',[['ok','served','--s1'],['sold_out','sold out (409)','--s2'],['shed','asked to retry (429)','--s3'],['errors','server error (5xx)','--s4']]],
+['latency','Latency, p95','milliseconds',[['reserve','reserve','--s1'],['checkout','checkout','--s2'],['catalogue','catalogue','--s3']]],
+['orders','Orders finished','per minute',[['confirmed','confirmed','--s1'],['failed','failed','--s2']]],
+['backlog','Event backlog','events waiting',[['consumer_lag','consumers','--s1'],['outbox','outbox','--s2']]]];
+const plots={};
+for(const[k,title,unit,series]of CH){const lg=el('div',{class:'legend'});for(const[,n,c]of series){const i=el('i');i.style.borderColor=`var(${c})`;lg.append(el('span',{},i,n))}
+const plot=el('div',{class:'plot'});$('#charts').append(el('section',{},el('h2',{},title),el('span',{class:'unit'},unit),lg,plot));plots[k]=plot}
+const nice=m=>{if(m<=0)return 1;const p=10**Math.floor(Math.log10(m));return[1,2,2.5,5,10].map(x=>x*p).find(x=>x>=m)};
+function draw(k,rows,series,minutes){const plot=plots[k];if(plot.matches(':hover')||plot.contains(document.activeElement))return;plot.replaceChildren();
+if(!rows.length){plot.append(el('p',{class:'unit'},'Nothing recorded in this range yet.'));return}
+const W=Math.max(300,plot.clientWidth),H=190,L=42,R=8,T=8,B=22,t1=Date.now(),t0=t1-minutes*6e4,top=nice(Math.max(...rows.flatMap(r=>series.map(s=>+r[s[0]]||0))));
+const x=t=>L+(W-L-R)*(new Date(t)-t0)/(t1-t0),y=v=>H-B-(H-T-B)*v/top;
+const svg=sv('svg',{viewBox:`0 0 ${W} ${H}`,role:'img',tabindex:0,'aria-label':`${k} chart. Use the arrow keys to read values.`});
+for(let i=0;i<=2;i++){const v=top*i/2;svg.append(sv('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),stroke:'var(--line)'}));const t=sv('text',{x:L-6,y:y(v)+4,'text-anchor':'end'});t.textContent=num(v);svg.append(t)}
+for(let i=0;i<=3;i++){const t=t0+(t1-t0)*i/3,e=sv('text',{x:x(t),y:H-6,'text-anchor':i===0?'start':i===3?'end':'middle'});e.textContent=clock(t);svg.append(e)}
+for(const[key,,c]of series){let d='',prev=0;for(const r of rows){if(r[key]==null)continue;const t=+new Date(r.t);d+=(d&&t-prev<minutes*1000+16000?'L':'M')+x(t).toFixed(1)+','+y(+r[key]).toFixed(1);prev=t}
+svg.append(sv('path',{d,fill:'none',stroke:`var(${c})`,'stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'}))}
+const hair=sv('line',{y1:T,y2:H-B,stroke:'var(--ink2)',visibility:'hidden'});svg.append(hair);const tip=el('div',{class:'tip',hidden:''});let at=rows.length-1;
+const show=i=>{at=Math.max(0,Math.min(rows.length-1,i));const r=rows[at],px=x(r.t);hair.setAttribute('x1',px);hair.setAttribute('x2',px);hair.setAttribute('visibility','visible');
+tip.replaceChildren(el('div',{},clock(r.t,1)),...series.map(([key,n,c])=>{const m=el('i');m.style.borderColor=`var(${c})`;return el('div',{},m,el('b',{},num(r[key])),' ',el('span',{},n))}));tip.hidden=false;const f=px/W;tip.style.left=f<.5?`calc(${f*100}% + 10px)`:'';tip.style.right=f<.5?'':`calc(${(1-f)*100}% + 10px)`};
+const hide=()=>{tip.hidden=true;hair.setAttribute('visibility','hidden')};
+svg.onpointermove=e=>{const b=svg.getBoundingClientRect(),p=(e.clientX-b.left)*W/b.width;let j=0;rows.forEach((r,i)=>{if(Math.abs(x(r.t)-p)<Math.abs(x(rows[j].t)-p))j=i});show(j)};
+svg.onpointerleave=hide;svg.onblur=hide;svg.onfocus=()=>show(at);svg.onkeydown=e=>{const d={ArrowLeft:-1,ArrowRight:1}[e.key];if(d){e.preventDefault();show(at+d)}};plot.append(svg,tip)}
+const table=(t,head,rows)=>t.replaceChildren(el('thead',{},el('tr',{},...head.map(([h,n])=>el('th',n?{class:'n'}:{},h)))),el('tbody',{},...rows.map(r=>el('tr',{},...r.map((c,i)=>el('td',head[i][1]?{class:'n'}:{},String(c)))))));
+async function refresh(){const minutes=+$('#range').value;let o;try{const r=await fetch('/ops/api/overview?minutes='+minutes);if(!r.ok)throw 0;o=await r.json()}catch{$('#svc').replaceChildren(el('span',{class:'down'},'Cannot reach the ops service. Retrying.'));return}
+tz=o.tz;$('#svc').replaceChildren(...o.services.map(s=>el('span',{class:s.up?'up':'down'},(s.up?'✓ ':'✕ ')+s.service+(s.up?'':' is down'))));
+const sum=k=>o.routes.reduce((a,r)=>a+r[k],0),q=sum('requests'),peak=Math.max(0,...o.traffic.map(r=>+r.ok+ +r.sold_out+ +r.shed+ +r.errors)),last=o.backlog.at(-1);
+$('#tiles').replaceChildren(...[[num(q),'requests'],[num(peak),'peak requests per second'],[q?(100*sum('errors')/q).toFixed(2)+'%':'none','server error rate'],[num(sum('shed')),'asked to retry (429)'],[num(+(last?.consumer_lag||0)+ +(last?.outbox||0)),'events waiting now']].map(([v,l])=>el('div',{class:'tile'},el('b',{},v),el('span',{},l))));
+for(const[k,,,s]of CH)draw(k,o[k],s,minutes);
+table($('#routes'),[['Route'],['Requests',1],['5xx',1],['Error rate',1],['Sold out / conflict',1],['Retry later',1],['p95 ms',1],['Worst p95 ms',1]],o.routes.map(r=>[r.route,r.requests.toLocaleString(),r.errors,r.error_rate_pct+'%',r.conflicts.toLocaleString(),r.shed.toLocaleString(),r.p95_ms??'',r.worst_p95_ms??'']))}
+$('#range').onchange=refresh;refresh();setInterval(refresh,5000);
+$('#ask').onsubmit=async e=>{e.preventDefault();const out=$('#answer');out.replaceChildren(el('p',{class:'answer unit'},'Reading logs and metrics…'));
+try{const r=await fetch('/ops/api/ask',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({question:e.target.q.value})}),a=await r.json();if(!r.ok)throw Error(a.message);
+out.replaceChildren(el('p',{class:'answer'},a.answer),el('p',{class:'unit'},(a.engine==='rules'?'Rule-based analysis':'Answered by '+a.engine)+(a.note?'. '+a.note:'')))}catch(x){out.replaceChildren(el('p',{class:'answer'},'Could not answer: '+x.message))}};
+$('#trace').onsubmit=async e=>{e.preventDefault();const r=await(await fetch('/ops/api/trace/'+encodeURIComponent(e.target.elements.id.value.trim()))).json();
+r.steps.length?table($('#steps'),[['Time'],['Service'],['What happened'],['Details']],r.steps.map(s=>[clock(s.ts,1)+'.'+String(new Date(s.ts).getMilliseconds()).padStart(3,'0'),s.service,s.msg,Object.entries(s.fields).filter(([,v])=>v!=null).map(([k,v])=>k+'='+(typeof v==='object'?JSON.stringify(v):v)).join('  ')])):table($('#steps'),[['Nothing logged for that id']],[])};
+</script></body></html>

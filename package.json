@@ -1,0 +1,37 @@
+{
+  "name": "blinkut-flash-sale",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/all.ts",
+    "infra": "bash scripts/local-infra.sh start",
+    "infra:stop": "bash scripts/local-infra.sh stop",
+    "dev": "bash scripts/local-infra.sh start && node --env-file=.env.example src/all.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --test-force-exit --test-timeout=60000 'test/**/*.test.ts'",
+    "load": "k6 run load/flash-sale.js",
+    "chaos": "node scripts/chaos.ts",
+    "dlq": "node scripts/dlq.ts",
+    "replay": "node scripts/replay.ts",
+    "mcp": "node src/services/ops/mcp-stdio.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "fastify": "^5.12.10",
+    "ioredis": "^6.2.0",
+    "pg": "^8.23.1",
+    "prom-client": "^15.1.3",
+    "undici": "^8.14.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.1.2"
+  }
+}
