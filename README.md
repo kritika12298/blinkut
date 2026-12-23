@@ -112,13 +112,13 @@ The MCP server is at `POST /ops/mcp`, with five read-only tools: `investigate`, 
 
 ## AI usage log
 
-I built this project with Claude Code (Claude Opus 5.6), which wrote the design, code, tests and documentation under my direction. Commits made with it carry a `Co-Authored-By` line.
+This project was built with Claude Code (Claude Opus 5.6). Commits made with it carry a `Co-Authored-By` line.
 
-**What I did:** set the goal and requirements from the problem statement, chose the hosting approach and its limits, asked for the work to be checked against the brief and the submission list, and approved each push to GitHub.
+| Date | What AI was used for |
+|---|---|
+| 23 Dec 2026 | Design, service code, event contracts, tests, load script and documentation, written by Claude from the problem statement |
+| 23 Dec 2026 | Running the tests, chaos runs and local load tests, and fixing what they found |
+| 23 Dec 2026 | Docker, HTTPS and deployment scripts, the CI workflow and the deployment check |
+| 23 Dec 2026 | Checking the submission list, then writing ARCHITECTURE.md and the setup, status, login and AI sections here |
 
-**What Claude did at my request (23 Dec 2026):**
-
-- Wrote the design, services, event contracts, tests, load script and documentation.
-- Ran the tests, chaos runs and local load tests, and fixed what they found.
-- Wrote the Docker, HTTPS and deployment scripts, the CI workflow and the deployment check.
-- Checked the submission list and filled the gaps in the documentation.
+The author chose the project direction and hosting, and approved each push to GitHub.
