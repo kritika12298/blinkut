@@ -109,3 +109,9 @@ Every answer comes from stored logs and metrics. With no API key, a rule-based a
 The model path has been type-checked and its failure path exercised, but it has not been run against the live API.
 
 The MCP server is at `POST /ops/mcp`, with five read-only tools: `investigate`, `get_metrics`, `search_logs`, `top_errors` and `trace_order`.
+
+## AI usage log
+
+This project was built with Claude Code (Claude Opus 5.6). Commits made with it carry a `Co-Authored-By` line.
+
+The author chose the project direction and hosting, and approved each push to GitHub.
