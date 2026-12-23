@@ -114,11 +114,4 @@ The MCP server is at `POST /ops/mcp`, with five read-only tools: `investigate`, 
 
 This project was built with Claude Code (Claude Opus 5.6). Commits made with it carry a `Co-Authored-By` line.
 
-| Date | What AI was used for |
-|---|---|
-| 23 Dec 2026 | Design, service code, event contracts, tests, load script and documentation, written by Claude from the problem statement |
-| 23 Dec 2026 | Running the tests, chaos runs and local load tests, and fixing what they found |
-| 23 Dec 2026 | Docker, HTTPS and deployment scripts, the CI workflow and the deployment check |
-| 23 Dec 2026 | Checking the submission list, then writing ARCHITECTURE.md and the setup, status, login and AI sections here |
-
 The author chose the project direction and hosting, and approved each push to GitHub.
