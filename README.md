@@ -11,7 +11,9 @@ A backend for one bad night: 500 dark stores, 20 hot products, 50,000 units, and
 
 Full reports are in [load/results](load/results). **These are local numbers.** Run the same script against your deployment before quoting them for it.
 
-## Run it
+**Live link:** not deployed yet.
+
+## Setup
 
 Needs Node 24+, PostgreSQL 16 and Redis 7. The script starts private copies on ports 55432 and 56379, so it does not touch any you already run.
 
@@ -21,6 +23,8 @@ npm run dev
 ```
 
 The API is on http://localhost:8080, the dashboard on http://localhost:8080/ops, and the contract at [/openapi.yaml](contracts/openapi.yaml). Stores are `store-001` to `store-500` and products `prod-01` to `prod-20`. To run one container per service instead, see [docs/DEPLOY.md](docs/DEPLOY.md).
+
+`npm run dev` reads its settings from [.env.example](.env.example), which holds development values only. For a server, `scripts/deploy.sh` creates `.env` from [.env.production.example](.env.production.example) and fills in random secrets. `.env` is ignored by git.
 
 | Command | What it does |
 |---|---|
@@ -50,7 +54,7 @@ flowchart LR
   ops[Ops<br/>dashboard, copilot, MCP] -. logs and metrics .- gw
 ```
 
-Seven processes, each with its own Postgres schema that no other service reads. [docs/DESIGN.md](docs/DESIGN.md) explains the decisions, the races and the limits; [docs/EVENTS.md](docs/EVENTS.md) documents every event.
+Seven processes, each with its own Postgres schema that no other service reads. [ARCHITECTURE.md](ARCHITECTURE.md) has the data model, the trade-offs, the races and the limits; [docs/EVENTS.md](docs/EVENTS.md) documents every event.
 
 ## Where each requirement lives
 
@@ -66,6 +70,32 @@ Seven processes, each with its own Postgres schema that no other service reads. 
 | G1 chaos, G2 dead letters | [chaos.ts](scripts/chaos.ts), [dlq.ts](scripts/dlq.ts) | `npm run chaos` |
 | Bonus | Nearest store with stock (`allow_nearby: true` on reserve), restock suggestions (`GET /api/restock-suggestions`) | stock.test.ts, saga.test.ts |
 
+## Feature status
+
+| Requirement | Status |
+|---|---|
+| M1 to M5, M7 | Built and tested locally and in CI. Not yet checked on a live deployment |
+| M6 load test | Script ready and run locally. **Still to be run on the deployment** |
+| G1 chaos test, G2 dead-letter replay | Built and run locally |
+| Bonus: nearest store, restock suggestions | Built and tested |
+| Bonus: Kubernetes or Helm | Not built |
+| Copilot with a language model | Built, not run against the live API. The rule-based copilot works without a key |
+
+## Test logins
+
+There are no passwords. A login is a bearer token, sent as `Authorization: Bearer <token>`.
+
+```bash
+# One guest customer
+curl -X POST http://localhost:8080/api/auth/guest
+
+# Seed 10 units and get 5 test customers with tokens (needs EVAL_MODE=true)
+curl -X POST http://localhost:8080/api/eval/setup -H 'content-type: application/json' \
+  -d '{"store_id":"store-001","product_id":"prod-01","stock":10,"users":5}'
+```
+
+The dashboard at `/ops` needs no login. The admin-only hooks use the `ADMIN_TOKEN` of that deployment, which is never published.
+
 ## Test hooks
 
 `EVAL_MODE=true` turns on `/api/eval/*`. `setup` resets a product and voids its old reservations. `audit` recounts sold and held units from the reservation rows. Fault injection, rebuild and republish also need `X-Admin-Token`.
@@ -77,3 +107,18 @@ The mock provider declines 5% of payments (`PAYMENT_DECLINE_RATE`), loses 10% of
 Every answer comes from stored logs and metrics. With no API key, a rule-based analyser compares the window with the ten minutes before it and ranks causes with evidence. If `ANTHROPIC_API_KEY` is set, Claude (`claude-opus-5-6`) investigates with the same read-only tools, and the rules take over if the call fails. That model requires 30-day data retention on your Anthropic organisation, and a declined request is retried on a fallback model automatically.
 
 The model path has been type-checked and its failure path exercised, but it has not been run against the live API.
+
+The MCP server is at `POST /ops/mcp`, with five read-only tools: `investigate`, `get_metrics`, `search_logs`, `top_errors` and `trace_order`.
+
+## AI usage log
+
+This project was built with Claude Code (Claude Opus 5.6). Commits made with it carry a `Co-Authored-By` line.
+
+| Date | What AI was used for |
+|---|---|
+| 23 Dec 2026 | Design, service code, event contracts, tests, load script and documentation, written by Claude from the problem statement |
+| 23 Dec 2026 | Running the tests, chaos runs and local load tests, and fixing what they found |
+| 23 Dec 2026 | Docker, HTTPS and deployment scripts, the CI workflow and the deployment check |
+| 23 Dec 2026 | Checking the submission list, then writing ARCHITECTURE.md and the setup, status, login and AI sections here |
+
+The author chose the project direction and hosting, and approved each push to GitHub.

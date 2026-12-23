@@ -1,4 +1,91 @@
-# Design
+# Architecture
+
+## Diagram
+
+```mermaid
+flowchart LR
+  app[Customer app] --> gw[Gateway<br/>auth, rate limits, waiting room]
+  gw --> cat[Catalog<br/>read model, cache]
+  gw --> inv[Inventory<br/>source of truth, holds]
+  gw --> chk[Checkout<br/>order saga]
+  chk -- claim hold --> inv
+  inv -- outbox --> bus[(Redis Streams)]
+  chk -- outbox --> bus
+  pay[Payment<br/>mock provider] -- outbox --> bus
+  bus --> cat & inv & chk & pay
+  bus --> note[Notification worker]
+  pay -- signed webhook --> gw
+  ops[Ops<br/>dashboard, copilot, MCP] -. logs and metrics .- gw
+```
+
+A purchase, step by step:
+
+```mermaid
+sequenceDiagram
+  participant C as Customer
+  participant G as Gateway
+  participant I as Inventory
+  participant K as Checkout
+  participant P as Payment
+  C->>G: POST /api/cart/reserve
+  G->>I: hold the unit (row lock)
+  I-->>C: reservation_id, or 409 sold out
+  C->>G: POST /api/checkout + Idempotency-Key
+  G->>K: create order
+  K->>I: claim the hold
+  K-->>C: order PENDING
+  K-)P: checkout.payment.requested
+  P->>G: signed webhook
+  G->>K: verify signature, mark PAID
+  K-)I: checkout.order.paid
+  I-)K: inventory.reservation.confirmed
+  C->>G: GET /api/orders/:id
+  G-->>C: CONFIRMED
+```
+
+The arrows with open heads are events: outbox first, then Redis Streams.
+
+## Data model
+
+One Postgres database with one schema per service. No service reads another's tables, so ids that cross a schema are plain values, not foreign keys.
+
+```mermaid
+erDiagram
+  INVENTORY_STOCK ||--o{ INVENTORY_RESERVATIONS : "store_id + product_id"
+  INVENTORY_RESERVATIONS ||--o| CHECKOUT_ORDERS : "reservation_id"
+  CHECKOUT_ORDERS ||--o{ CHECKOUT_WEBHOOK_EVENTS : "order_id"
+  CHECKOUT_ORDERS ||--o| PAYMENT_CHARGES : "order_id"
+  CHECKOUT_ORDERS ||--o{ NOTIFICATION_SENT : "order_id"
+  INVENTORY_STOCK ||--o| CATALOG_STOCK_VIEW : "copied by events"
+```
+
+| Table | Holds | Rule that matters |
+|---|---|---|
+| `inventory.stock` | `total`, `reserved`, `sold` and `version` per store and product | `CHECK (reserved + sold <= total)` |
+| `inventory.reservations` | One hold: quantity, price, `expires_at`, state | HELD → CLAIMED → CONFIRMED or RELEASED; unpaid holds become EXPIRED; VOID when stock is seeded again |
+| `inventory.stores` | Store name and position | Used to find the nearest store |
+| `checkout.orders` | Customer, reservation, status, saga stage, refund status | PENDING → PAID → CONFIRMED, or FAILED |
+| `checkout.webhook_events` | Webhook event ids already handled | Primary key on `event_id`, so a repeat changes nothing |
+| `payment.charges` | One charge and its webhook delivery state | Primary key on `order_id`, so an order is charged once |
+| `catalog.stock_view` | The read model customers browse | Updated only by a newer `version` |
+| `notification.sent` | Messages sent | Primary key on order and kind, so no repeats |
+| `<service>.outbox` | Events of inventory, checkout and payment | Written in the same transaction as the change |
+| `ops.logs`, `ops.red`, `ops.signals` | Logs and metrics for the dashboard and copilot | Not used by the shop itself |
+
+Redis holds the event streams, rate limits, the waiting room and the catalogue cache. None of it decides whether a unit can be sold.
+
+## Trade-offs
+
+| Choice | Gained | Given up |
+|---|---|---|
+| Stock in Postgres, not in a Redis counter | A sale survives a crash or failover | Raw speed; batching wins much of it back |
+| Catalogue updated by events | Browsing stays fast when inventory is slow | It can briefly show a unit that has just gone |
+| Redis Streams, not Kafka | One less system to run | Weaker durability; the outbox covers it |
+| One Postgres with separate schemas | Cheap and simple to deploy | Services share one failure point |
+| Checkout answers PENDING, then confirms | Slow payments do not hold connections open | Clients must poll for the result |
+| Rate limits let traffic through if Redis is down | Sales continue | Less protection; in-flight limits remain |
+
+The sections below explain these in detail.
 
 ## Consistency model
 
@@ -8,7 +95,7 @@
 
 ## Why a hot row survives
 
-Locking one row per customer limits a product to one commit at a time. Instead, while one transaction runs, the next requests for that product queue in memory and are decided together in the following transaction, in arrival order ([batcher.ts](../src/services/inventory/batcher.ts)). A lone request is not delayed. Batching is only a speed-up: with several inventory replicas the row lock still decides.
+Locking one row per customer limits a product to one commit at a time. Instead, while one transaction runs, the next requests for that product queue in memory and are decided together in the following transaction, in arrival order ([batcher.ts](src/services/inventory/batcher.ts)). A lone request is not delayed. Batching is only a speed-up: with several inventory replicas the row lock still decides.
 
 I did not put the counter in Redis. That is faster, but Redis can lose its last writes in a failover, and a lost decrement is an oversell.
 
