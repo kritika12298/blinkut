@@ -60,9 +60,24 @@ app.get<{ Params: { storeId: string } }>('/api/stores/:storeId/products', async 
 
 // --- Cart
 
+// The cheapest refusal there is: before the body is parsed, the token checked or Redis asked. When the CPU is the
+// limit, work spent on requests that will not be served in time slows down the ones that could be.
+let reserving = 0;
+const reserveSlot = {
+  onRequest: async (req: FastifyRequest, reply: FastifyReply) => {
+    if (reserving >= config.reserveInflight) {
+      shed.inc({ reason: 'gateway_busy' });
+      throw new HttpError(429, 'overloaded', 'High demand, retry shortly', { 'retry-after': '1' });
+    }
+    reserving++;
+    // 'close' fires exactly once, whether the response was sent or the customer hung up.
+    reply.raw.once('close', () => reserving--);
+  },
+};
+
 app.post<{ Body: { store_id: string; product_id: string; qty: number; allow_nearby?: boolean } }>(
   '/api/cart/reserve',
-  { schema: { body: { type: 'object', required: ['store_id', 'product_id'], properties: { store_id: id, product_id: id, qty: { type: 'integer', minimum: 1, maximum: config.maxQty, default: 1 }, allow_nearby: { type: 'boolean' } } } } },
+  { ...reserveSlot, schema: { body: { type: 'object', required: ['store_id', 'product_id'], properties: { store_id: id, product_id: id, qty: { type: 'integer', minimum: 1, maximum: config.maxQty, default: 1 }, allow_nearby: { type: 'boolean' } } } } },
   async (req, reply) => {
     const user = userOf(req);
     const b = req.body;

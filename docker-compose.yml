@@ -13,6 +13,9 @@ x-service: &service
     EVAL_MODE: ${EVAL_MODE:-false}
     ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
     GATEWAY_WORKERS: ${GATEWAY_WORKERS:-2}
+    RESERVE_MAX_INFLIGHT: ${RESERVE_MAX_INFLIGHT:-1000}
+    ADMIT_RATE_PER_S: ${ADMIT_RATE_PER_S:-2000}
+    ADMIT_BURST: ${ADMIT_BURST:-3000}
     PAYMENT_DECLINE_RATE: ${PAYMENT_DECLINE_RATE:-0.05}
     TRUST_PROXY: 'true' # only Caddy and this machine can reach the gateway
     GATEWAY_URL: http://gateway:8080

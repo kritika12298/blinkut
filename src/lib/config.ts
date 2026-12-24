@@ -73,6 +73,8 @@ export const config = {
   ipAuthRate: num('IP_AUTH_RATE_PER_S', 50),
   admitRate: num('ADMIT_RATE_PER_S', 2000),
   admitBurst: num('ADMIT_BURST', 3000),
+  /** Reservations one gateway worker handles at once. Past this it refuses before doing any work. */
+  reserveInflight: num('RESERVE_MAX_INFLIGHT', 1000),
   inventoryInflight: num('INVENTORY_MAX_INFLIGHT', 2000),
   checkoutInflight: num('CHECKOUT_MAX_INFLIGHT', 1000),
   catalogInflight: num('CATALOG_MAX_INFLIGHT', 2000),
