@@ -9,7 +9,17 @@ A backend for one bad night: 500 dark stores, 20 hot products, 50,000 units, and
 | p95 latency | reserve 0.8 ms, browse 0.2 ms, checkout 2.4 ms. A cold first run measured 72, 26 and 1.6 ms |
 | Overload | 8,000 requests/s offered: 26,400 told to retry, 0 errors, 0 oversold |
 
-**These are local numbers.** On the live deployment (Google Cloud `e2-standard-4`, Mumbai), the same script held 300 requests/s for 25 s: 10,191 requests, 0 errors, 0 oversold (500 in stock, 500 sold). p95 was 430 ms to reserve, 237 ms to browse and 919 ms to check out, measured from a home connection, so it includes the internet round trip. Higher rates have not been measured there yet. Full reports are in [load/results](load/results).
+**These are local numbers.** The live deployment is one 4-vCPU server (Google Cloud `e2-standard-4`, Mumbai), loaded with the same script from a second machine in the same region:
+
+| Offered | Served (average over the run) | Errors | Oversold | p95 reserve | p95 browse |
+|---|---|---|---|---|---|
+| 1,000 requests/s | 896/s | 0 | **0** | 312 ms | 325 ms |
+| 2,000 requests/s | 1,665/s | 0 | **0** | 1.2 s | 1.2 s |
+| 3,000 requests/s | 1,693/s | 0 | **0** | 11.9 s | 12.6 s |
+
+It tops out at about 1,700 requests/s. Past that it stays correct but gets slow instead of shedding load, because the waiting room admits 2,000 reservations/s (`ADMIT_RATE_PER_S`), more than this server can handle. The average includes the ramp up and down.
+
+Full reports are in [load/results](load/results).
 
 **Live link:** https://34-100-141-153.sslip.io ([dashboard](https://34-100-141-153.sslip.io/ops), [API contract](https://34-100-141-153.sslip.io/openapi.yaml))
 
@@ -75,7 +85,7 @@ Seven processes, each with its own Postgres schema that no other service reads. 
 | Requirement | Status |
 |---|---|
 | M1 to M5, M7 | Built and tested locally and in CI. `npm run smoke` passes on the live deployment |
-| M6 load test | Run on the deployment at 300 requests/s ([report](load/results/deployed-300rps.md)), and locally at 3,000 |
+| M6 load test | Run on the deployment at 300 to 3,000 requests/s offered ([reports](load/results)). One server sustains about 1,700 |
 | G1 chaos test, G2 dead-letter replay | Built and run locally |
 | Bonus: nearest store, restock suggestions | Built and tested |
 | Bonus: Kubernetes or Helm | Not built |
