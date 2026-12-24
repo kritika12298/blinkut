@@ -1,9 +1,5 @@
 # HTTPS in front of the gateway. Caddy gets and renews the certificate itself.
 {
-	servers {
-		# Under load this proxy is the largest user of CPU, and HTTP/2 costs it more per request.
-		protocols h1
-	}
 	log {
 		# One line per refused request would add work exactly when there is none to spare.
 		exclude http.log.error
