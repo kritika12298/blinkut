@@ -11,15 +11,18 @@ A backend for one bad night: 500 dark stores, 20 hot products, 50,000 units, and
 
 **These are local numbers.** The live deployment is one 4-vCPU server (Google Cloud `e2-standard-4`, Mumbai), loaded with the same script from a second machine in the same region:
 
-| Offered | Served (average over the run) | Errors | Oversold | p95 reserve | p95 browse |
-|---|---|---|---|---|---|
-| 1,000 requests/s | 896/s | 0 | **0** | 312 ms | 325 ms |
-| 2,000 requests/s | 1,665/s | 0 | **0** | 1.2 s | 1.2 s |
-| 3,000 requests/s | 1,693/s | 0 | **0** | 11.9 s | 12.6 s |
+| Offered | Served (average over the run) | Told to retry (429) | Errors | Oversold | p95 reserve | p95 browse |
+|---|---|---|---|---|---|---|
+| 300 requests/s | 307/s | 0 | 0 | **0** | 203 ms | 93 ms |
+| 1,000 requests/s | 922/s | 0 | 0 | **0** | 0.9 s | 0.3 s |
+| 2,000 requests/s | 1,635/s | 4,154 | 0 | **0** | 1.3 s | 1.1 s |
+| 3,000 requests/s | 2,056/s | 30,717 | 0 | **0** | 1.8 s | 2.3 s |
 
-It tops out at about 1,700 requests/s. Past that it stayed correct but got slow instead of shedding load. The gateway's own p95 stayed near 0.3 s, so most of the wait was before requests reached its handlers. Since these runs, a busy gateway can refuse reservations before doing any work (`RESERVE_MAX_INFLIGHT`); results with that limit tuned are still to come. The average includes the ramp up and down.
+One server answers about 2,000 requests/s, including the quick refusals. At 3,000 offered it could not take them all: k6 failed to start 20,986 iterations in time. The average includes the ramp up and down.
 
-Full reports are in [load/results](load/results).
+The first version got slow instead of shedding load: at 3,000 offered, p95 reserve was 11.9 s and nobody was told to retry. The cause was the HTTPS proxy, which used more CPU than any service. It now reuses a capped set of connections and refuses reservations itself once 1,000 are in progress. The cost shows at 1,000 offered, where p95 reserve was 0.3 s before the change. A run 2 minutes after a restart was slower still, at 2.0 s.
+
+Full reports are in [load/results](load/results), with the earlier ones in [before-proxy-fix](load/results/before-proxy-fix).
 
 **Live link:** https://34-100-141-153.sslip.io ([dashboard](https://34-100-141-153.sslip.io/ops), [API contract](https://34-100-141-153.sslip.io/openapi.yaml))
 
@@ -85,7 +88,7 @@ Seven processes, each with its own Postgres schema that no other service reads. 
 | Requirement | Status |
 |---|---|
 | M1 to M5, M7 | Built and tested locally and in CI. `npm run smoke` passes on the live deployment |
-| M6 load test | Run on the deployment at 300 to 3,000 requests/s offered ([reports](load/results)). One server sustains about 1,700 |
+| M6 load test | Run on the deployment at 300 to 3,000 requests/s offered ([reports](load/results)). One server answers about 2,000 |
 | G1 chaos test, G2 dead-letter replay | Built and run locally |
 | Bonus: nearest store, restock suggestions | Built and tested |
 | Bonus: Kubernetes or Helm | Not built |

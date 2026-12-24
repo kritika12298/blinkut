@@ -145,12 +145,13 @@ The price is weaker durability: with `appendfsync everysec`, a crash can lose a 
 3. **In-flight limits per downstream service,** so one slow service cannot use up the gateway. Webhooks have their own connections, because they finish work already started.
 4. **Timeouts and a circuit breaker.** Refusals are quick and carry `Retry-After`.
 5. **A cap on reservations in progress per gateway worker** (`RESERVE_MAX_INFLIGHT`). It answers 429 before parsing the body, checking the token or asking Redis, because when CPU is the limit even a refusal has to be cheap.
+6. **The HTTPS proxy refuses first** ([Caddyfile](Caddyfile)). With 1,000 reservations in progress it answers 429 itself, so the gateway never sees the request. It also keeps at most 256 connections to the gateway per route; other requests wait for a free one.
 
-If Redis is down, limits 1 and 2 let traffic through, and limits 3 and 5 still hold.
+If Redis is down, limits 1 and 2 let traffic through, and limits 3, 5 and 6 still hold.
 
 ## What breaks first at 10x (30,000 requests/s)
 
-1. **Gateway CPU.** It is stateless, so add replicas.
+1. **Gateway and HTTPS proxy CPU.** On the live server the proxy used the most. Both are stateless, so give the proxy its own machine and add gateway replicas.
 2. **Redis.** One thread handles two scripts per reserve plus the event streams. Split rate limits, waiting room and events into separate instances first, then shard by product.
 3. **Postgres commits.** Each hot product needs its own sequence of commits, and they share one log. Split inventory by store; no transaction spans two stores.
 4. **One extremely hot product** stays limited to one row. Split its stock into several buckets, and accept some extra work to find the last units.
