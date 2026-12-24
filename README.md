@@ -26,6 +26,28 @@ Full reports are in [load/results](load/results), with the earlier ones in [befo
 
 **Live link:** https://34-100-141-153.sslip.io ([dashboard](https://34-100-141-153.sslip.io/ops), [API contract](https://34-100-141-153.sslip.io/openapi.yaml))
 
+## Try it on the live link
+
+There is no shop page. The cart and checkout are API calls, and the [dashboard](https://34-100-141-153.sslip.io/ops) shows them arriving. Paste this into a macOS or Linux terminal to buy one item:
+
+```bash
+URL=https://34-100-141-153.sslip.io
+field() { sed -E "s/.*\"$1\":\"([^\"]+)\".*/\1/"; }
+
+curl -s -X POST $URL/api/eval/setup -H "content-type: application/json" -d '{"store_id":"demo-store","product_id":"prod-01","stock":10,"users":1}' > /dev/null
+
+TOKEN=$(curl -s -X POST $URL/api/auth/guest | field token)
+
+HOLD=$(curl -s -X POST $URL/api/cart/reserve -H "authorization: Bearer $TOKEN" -H "content-type: application/json" -d '{"store_id":"demo-store","product_id":"prod-01","qty":1}' | field reservation_id)
+
+ORDER=$(curl -s -X POST $URL/api/checkout -H "authorization: Bearer $TOKEN" -H "content-type: application/json" -H "idempotency-key: $HOLD" -d "{\"reservation_id\":\"$HOLD\",\"payment_method\":\"pm_ok\"}" | field order_id)
+
+sleep 5
+curl -s $URL/api/orders/$ORDER -H "authorization: Bearer $TOKEN"
+```
+
+It puts 10 units in a demo store, signs in as a guest, holds one unit in the cart, checks out and prints the order. The status should be `CONFIRMED`. If it still says `PENDING`, run the last line again.
+
 ## Setup
 
 Needs Node 24+, PostgreSQL 16 and Redis 7. The script starts private copies on ports 55432 and 56379, so it does not touch any you already run.
