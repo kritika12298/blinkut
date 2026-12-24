@@ -17,7 +17,7 @@ A backend for one bad night: 500 dark stores, 20 hot products, 50,000 units, and
 | 2,000 requests/s | 1,665/s | 0 | **0** | 1.2 s | 1.2 s |
 | 3,000 requests/s | 1,693/s | 0 | **0** | 11.9 s | 12.6 s |
 
-It tops out at about 1,700 requests/s. Past that it stays correct but gets slow instead of shedding load, because the waiting room admits 2,000 reservations/s (`ADMIT_RATE_PER_S`), more than this server can handle. The average includes the ramp up and down.
+It tops out at about 1,700 requests/s. Past that it stayed correct but got slow instead of shedding load. The gateway's own p95 stayed near 0.3 s, so most of the wait was before requests reached its handlers. Since these runs, a busy gateway can refuse reservations before doing any work (`RESERVE_MAX_INFLIGHT`); results with that limit tuned are still to come. The average includes the ramp up and down.
 
 Full reports are in [load/results](load/results).
 
@@ -38,7 +38,7 @@ The API is on http://localhost:8080, the dashboard on http://localhost:8080/ops,
 
 | Command | What it does |
 |---|---|
-| `npm test` | 29 unit and integration tests. Each integration file boots its own copy of all services |
+| `npm test` | 30 unit and integration tests. Each integration file boots its own copy of all services |
 | `npm run load` | k6 load test. `-e PEAK_RPS=300 -e BASE_URL=https://...` for a smaller run elsewhere |
 | `npm run smoke -- <url>` | Checks the test hooks, zero oversell and the saga on any deployment |
 | `npm run chaos` | Kills four services with `kill -9` during 400 orders and checks the outcome |
