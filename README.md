@@ -147,6 +147,6 @@ The MCP server is at `POST /ops/mcp`, with five read-only tools: `investigate`, 
 
 ## AI usage log
 
-This project was built with Claude Code (Claude Opus 5.6). Commits made with it carry a `Co-Authored-By` line.
+I built this with Claude Code. I directed it and made the decisions, and Claude wrote much of the code.
 
-The author chose the project direction and hosting, and approved each push to GitHub.
+The model was Claude Opus 5.6, and commits made with it carry a `Co-Authored-By` line. I chose the project direction and hosting, and approved each push to GitHub.
