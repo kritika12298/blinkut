@@ -9,9 +9,9 @@ A backend for one bad night: 500 dark stores, 20 hot products, 50,000 units, and
 | p95 latency | reserve 0.8 ms, browse 0.2 ms, checkout 2.4 ms. A cold first run measured 72, 26 and 1.6 ms |
 | Overload | 8,000 requests/s offered: 26,400 told to retry, 0 errors, 0 oversold |
 
-Full reports are in [load/results](load/results). **These are local numbers.** Run the same script against your deployment before quoting them for it.
+**These are local numbers.** On the live deployment (Google Cloud `e2-standard-4`, Mumbai), the same script held 300 requests/s for 25 s: 10,191 requests, 0 errors, 0 oversold (500 in stock, 500 sold). p95 was 430 ms to reserve, 237 ms to browse and 919 ms to check out, measured from a home connection, so it includes the internet round trip. Higher rates have not been measured there yet. Full reports are in [load/results](load/results).
 
-**Live link:** not deployed yet.
+**Live link:** https://34-100-141-153.sslip.io ([dashboard](https://34-100-141-153.sslip.io/ops), [API contract](https://34-100-141-153.sslip.io/openapi.yaml))
 
 ## Setup
 
@@ -74,8 +74,8 @@ Seven processes, each with its own Postgres schema that no other service reads. 
 
 | Requirement | Status |
 |---|---|
-| M1 to M5, M7 | Built and tested locally and in CI. Not yet checked on a live deployment |
-| M6 load test | Script ready and run locally. **Still to be run on the deployment** |
+| M1 to M5, M7 | Built and tested locally and in CI. `npm run smoke` passes on the live deployment |
+| M6 load test | Run on the deployment at 300 requests/s ([report](load/results/deployed-300rps.md)), and locally at 3,000 |
 | G1 chaos test, G2 dead-letter replay | Built and run locally |
 | Bonus: nearest store, restock suggestions | Built and tested |
 | Bonus: Kubernetes or Helm | Not built |
