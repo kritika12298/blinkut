@@ -31,6 +31,8 @@ elif [ -n "${SITE_ADDRESS:-}" ]; then
 fi
 
 $DOCKER compose up -d --build --remove-orphans
+# An update replaces the Caddyfile, but a running container keeps the old one until it is recreated.
+$DOCKER compose up -d --no-deps --force-recreate caddy
 
 site=$(grep '^SITE_ADDRESS=' .env | cut -d= -f2-)
 case "$site" in :*) url="http://localhost" ;; *) url="https://$site" ;; esac

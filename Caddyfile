@@ -1,9 +1,35 @@
 # HTTPS in front of the gateway. Caddy gets and renews the certificate itself.
+{
+	servers {
+		# Under load this proxy is the largest user of CPU, and HTTP/2 costs it more per request.
+		protocols h1
+	}
+	log {
+		# One line per refused request would add work exactly when there is none to spare.
+		exclude http.log.error
+	}
+}
+
+(gateway) {
+	transport http {
+		# Extra requests wait here for a connection. Without a cap, a spike opens and closes thousands of them.
+		max_conns_per_host 256
+		keepalive_idle_conns_per_host 512
+	}
+}
+
 {$SITE_ADDRESS} {
+	# Reservations are refused first: with 1,000 requests in progress, a new one gets 429 without reaching the gateway.
+	reverse_proxy /api/cart/reserve gateway:8080 {
+		unhealthy_request_count 1000
+		import gateway
+	}
 	reverse_proxy gateway:8080 {
-		transport http {
-			# The default of 32 idle connections would open thousands of new ones per second in a spike.
-			keepalive_idle_conns_per_host 512
-		}
+		import gateway
+	}
+	handle_errors 503 {
+		header Retry-After 1
+		header Content-Type application/json
+		respond `{"error":"overloaded","message":"High demand, retry shortly"}` 429
 	}
 }
